@@ -1,0 +1,31 @@
+sequenceDiagram
+    participant User
+    participant WindowSelector
+    participant OverlayWindow
+    participant ScreenCapture
+    participant ImagePreprocessor
+    participant OnnxModelWrapper
+    participant BoxSmoother
+    participant BoxDrawer
+
+    User->>WindowSelector: Select target window
+    WindowSelector->>OverlayWindow: Create overlay
+
+    loop Every frame
+        OverlayWindow->>ScreenCapture: Capture window
+        ScreenCapture-->>OverlayWindow: Screenshot
+        
+        OverlayWindow->>ImagePreprocessor: Resize & convert
+        ImagePreprocessor-->>OverlayWindow: Tensor (640x640)
+        
+        OverlayWindow->>OnnxModelWrapper: CUDA inference
+        OnnxModelWrapper-->>OverlayWindow: Detections
+        
+        OverlayWindow->>BoxSmoother: Smooth positions
+        BoxSmoother-->>OverlayWindow: Smoothed boxes
+        
+        OverlayWindow->>BoxDrawer: Draw on canvas
+    end
+
+    User->>OverlayWindow: TAB key
+    OverlayWindow->>WindowSelector: Toggle menu

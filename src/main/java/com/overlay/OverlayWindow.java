@@ -1,11 +1,9 @@
 package com.overlay;
 
-import com.sun.jna.Native;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef.HWND;
-import com.sun.jna.platform.win32.WinUser;
+import com.sun.jna.platform.win32.WinDef.RECT;
 import javafx.animation.AnimationTimer;
-import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -17,7 +15,6 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
-import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.nio.FloatBuffer;
 import java.util.List;
@@ -32,14 +29,16 @@ public class OverlayWindow extends Stage {
     private ImagePreprocessor preprocessor;
     private OnnxModelWrapper model;
     private BoxDrawer boxDrawer;
+    private BoxSmoother boxSmoother;
     private InputForwarder inputForwarder;
     private AnimationTimer timer;
     private boolean menuVisible = false;
     
-    private long lastFrameTime = 0;
     private int frameCount = 0;
     private double currentFps = 0;
     private long fpsUpdateTime = 0;
+    
+    private RECT cachedRect = new RECT();
 
     public OverlayWindow(WindowSelector.WindowInfo targetWindow, WindowSelector selector) {
         this.targetWindow = targetWindow;
@@ -60,6 +59,7 @@ public class OverlayWindow extends Stage {
         preprocessor = new ImagePreprocessor(640, 640);
         model = new OnnxModelWrapper("best_v17.onnx");
         boxDrawer = new BoxDrawer();
+        boxSmoother = new BoxSmoother();
         inputForwarder = new InputForwarder(targetWindow.getHwnd());
 
         gc = canvas.getGraphicsContext2D();
@@ -123,21 +123,27 @@ public class OverlayWindow extends Stage {
     }
 
     private void updateOverlay() {
-        if (!isTargetWindowActive()) {
-            clearCanvas();
+        HWND hwnd = targetWindow.getHwnd();
+        
+        if (!isTargetWindowActive(hwnd)) {
+            gc.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
             return;
         }
 
-        Rectangle bounds = screenCapture.getWindowBounds(targetWindow.getHwnd());
-        setX(bounds.x);
-        setY(bounds.y);
-        canvas.setWidth(bounds.width);
-        canvas.setHeight(bounds.height);
-        setWidth(bounds.width);
-        setHeight(bounds.height);
+        User32.INSTANCE.GetWindowRect(hwnd, cachedRect);
+        int x = cachedRect.left;
+        int y = cachedRect.top;
+        int width = cachedRect.right - cachedRect.left;
+        int height = cachedRect.bottom - cachedRect.top;
+
+        setX(x);
+        setY(y);
+        canvas.setWidth(width);
+        canvas.setHeight(height);
+        setWidth(width);
+        setHeight(height);
 
         long currentTime = System.currentTimeMillis();
-        
         frameCount++;
         if (currentTime - fpsUpdateTime >= 1000) {
             currentFps = frameCount * 1000.0 / (currentTime - fpsUpdateTime);
@@ -146,32 +152,26 @@ public class OverlayWindow extends Stage {
             boxDrawer.setFps(currentFps);
         }
 
-        BufferedImage screenshot = screenCapture.captureWindow(targetWindow.getHwnd());
+        BufferedImage screenshot = screenCapture.captureWindow(hwnd);
         if (screenshot == null) {
             return;
         }
 
         FloatBuffer tensor = preprocessor.preprocess(screenshot);
         List<OnnxModelWrapper.Detection> detections = model.predict(tensor);
+        List<BoxSmoother.SmoothBox> smoothedBoxes = boxSmoother.smooth(detections);
 
-        clearCanvas();
+        gc.clearRect(0, 0, width, height);
 
-        float scaleX = (float) bounds.width / preprocessor.getTargetWidth();
-        float scaleY = (float) bounds.height / preprocessor.getTargetHeight();
+        float scaleX = (float) width / preprocessor.getTargetWidth();
+        float scaleY = (float) height / preprocessor.getTargetHeight();
 
-        boxDrawer.drawBoxes(gc, detections, scaleX, scaleY);
+        boxDrawer.drawBoxes(gc, smoothedBoxes, scaleX, scaleY);
     }
 
-    private boolean isTargetWindowActive() {
+    private boolean isTargetWindowActive(HWND hwnd) {
         HWND foreground = User32.INSTANCE.GetForegroundWindow();
-        if (foreground == null) {
-            return false;
-        }
-        return foreground.equals(targetWindow.getHwnd());
-    }
-
-    private void clearCanvas() {
-        gc.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
+        return foreground != null && foreground.equals(hwnd);
     }
 
     @Override

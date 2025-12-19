@@ -23,7 +23,7 @@ public class WindowSelector extends Stage {
     private OverlayWindow overlayWindow;
 
     public WindowSelector() {
-        setTitle("Window Selector");
+        setTitle("Выбор окна");
 
         VBox root = new VBox(10);
         root.setPadding(new Insets(15));
@@ -35,11 +35,11 @@ public class WindowSelector extends Stage {
         windowList.setPrefWidth(400);
         windowList.setStyle("-fx-background-color: #3c3c3c; -fx-text-fill: white;");
 
-        Button refreshBtn = new Button("Refresh");
+        Button refreshBtn = new Button("Обновить");
         refreshBtn.setStyle("-fx-background-color: #4a4a4a; -fx-text-fill: white;");
         refreshBtn.setOnAction(e -> refreshWindowList());
 
-        Button selectBtn = new Button("Select Window");
+        Button selectBtn = new Button("Выбрать окно");
         selectBtn.setStyle("-fx-background-color: #5a5a5a; -fx-text-fill: white;");
         selectBtn.setOnAction(e -> selectWindow());
 

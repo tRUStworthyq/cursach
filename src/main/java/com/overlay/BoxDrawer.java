@@ -12,20 +12,20 @@ public class BoxDrawer {
     private double lineWidth = 2.0;
     private double fps = 0;
 
-    public void drawBoxes(GraphicsContext gc, List<OnnxModelWrapper.Detection> detections, float scaleX, float scaleY) {
+    public void drawBoxes(GraphicsContext gc, List<BoxSmoother.SmoothBox> boxes, float scaleX, float scaleY) {
         gc.setStroke(boxColor);
         gc.setLineWidth(lineWidth);
         gc.setFont(Font.font("Arial", 14));
 
-        for (OnnxModelWrapper.Detection det : detections) {
-            double x = det.x1 * scaleX;
-            double y = det.y1 * scaleY;
-            double width = (det.x2 - det.x1) * scaleX;
-            double height = (det.y2 - det.y1) * scaleY;
+        for (BoxSmoother.SmoothBox box : boxes) {
+            double x = box.x1 * scaleX;
+            double y = box.y1 * scaleY;
+            double width = (box.x2 - box.x1) * scaleX;
+            double height = (box.y2 - box.y1) * scaleY;
 
             gc.strokeRect(x, y, width, height);
 
-            String label = String.format("C%d %.0f%%", det.classId, det.confidence * 100);
+            String label = String.format("C%d %.0f%%", box.classId, box.confidence * 100);
             gc.setFill(Color.BLACK);
             gc.fillRect(x, y - 18, label.length() * 8, 18);
             gc.setFill(boxColor);
@@ -34,7 +34,7 @@ public class BoxDrawer {
         
         gc.setFill(Color.LIME);
         gc.setFont(Font.font("Arial", 16));
-        gc.fillText(String.format("FPS: %.1f | Detections: %d", fps, detections.size()), 10, 20);
+        gc.fillText(String.format("FPS: %.1f | Detections: %d", fps, boxes.size()), 10, 20);
     }
 
     public void setBoxColor(Color color) {

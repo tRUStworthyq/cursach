@@ -1,0 +1,36 @@
+classDiagram
+    class Main
+    class WindowSelector
+    class WindowInfo
+    class OverlayWindow
+    class ScreenCapture
+    class ImagePreprocessor
+    class OnnxModelWrapper
+    class Detection
+    class BoxSmoother
+    class SmoothBox
+    class BoxDrawer
+    class InputForwarder
+
+    Main --> WindowSelector : creates
+
+    WindowSelector *-- WindowInfo : nested
+    WindowSelector <--> OverlayWindow : creates / references
+
+    OverlayWindow --> WindowInfo : uses
+    OverlayWindow *-- ScreenCapture : creates
+    OverlayWindow *-- ImagePreprocessor : creates
+    OverlayWindow *-- OnnxModelWrapper : creates
+    OverlayWindow *-- BoxSmoother : creates
+    OverlayWindow *-- BoxDrawer : creates
+    OverlayWindow *-- InputForwarder : creates
+
+    OnnxModelWrapper *-- Detection : nested
+    BoxSmoother *-- SmoothBox : nested
+
+    InputForwarder --> WindowInfo : uses HWND
+
+    ScreenCapture ..> ImagePreprocessor : BufferedImage
+    ImagePreprocessor ..> OnnxModelWrapper : FloatBuffer
+    OnnxModelWrapper ..> BoxSmoother : Detection
+    BoxSmoother ..> BoxDrawer : SmoothBox
